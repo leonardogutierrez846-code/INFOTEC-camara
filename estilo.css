@@ -1,0 +1,83 @@
+body {
+  background: linear-gradient(to right, #ffe29f, #ffa99f);
+  font-family: 'Comic Sans MS', cursive, sans-serif;
+  color: #333;
+}
+
+.container {
+  max-width: 700px;
+  margin: auto;
+  text-align: center;
+  padding: 20px;
+  border-radius: 15px;
+  background-color: #ffffffcc;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+}
+
+h1 {
+  color: #ff5722;
+  font-size: 2.5em;
+  margin-bottom: 10px;
+}
+
+.tabs button {
+  background-color: #ffcc00;
+  border: none;
+  padding: 10px 20px;
+  margin: 5px;
+  font-size: 1.1em;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.3s;
+}
+
+.tabs button:hover {
+  background-color: #ff9800;
+}
+
+.tab {
+  display: none;
+}
+
+.tab.active {
+  display: block;
+}
+
+input[type="number"] {
+  padding: 10px;
+  border-radius: 10px;
+  border: 2px solid #ff9800;
+  font-size: 1.1em;
+  margin-top: 10px;
+}
+
+button {
+  background-color: #4caf50;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  margin: 10px;
+  border-radius: 10px;
+  font-size: 1em;
+  cursor: pointer;
+  transition: background 0.3s;
+}
+
+button:hover {
+  background-color: #388e3c;
+}
+
+#imagenObjeto {
+  width: 300px;
+  height: auto;
+  margin: 15px auto;
+  display: none;
+  border: 4px solid #ff9800;
+  border-radius: 10px;
+}
+
+video {
+  border: 4px solid #00bcd4;
+  border-radius: 10px;
+  margin-top: 10px;
+}

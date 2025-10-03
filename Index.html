@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Consola Matemática</title>
+  <link rel="stylesheet" href="estilo.css">
+
+  <script src="js/chart.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <style>
+    /* 🎨 Estilos para la pantalla de bienvenida */
+    #pantallaBienvenida {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      height: 100vh;
+      background-color: #f5f5f5;
+    }
+    #pantallaBienvenida h1 {
+      font-size: 2em;
+      margin-bottom: 20px;
+    }
+    #pantallaBienvenida img {
+      max-width: 300px;
+      margin-bottom: 20px;
+    }
+    #pantallaBienvenida button {
+      padding: 10px 20px;
+      font-size: 1em;
+      border: none;
+      border-radius: 8px;
+      background-color: #4caf50;
+      color: white;
+      cursor: pointer;
+    }
+    #pantallaBienvenida button:hover {
+      background-color: #45a049;
+    }
+    /* Ocultar contenedor principal al inicio */
+    .container {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 📌 Pantalla de bienvenida -->
+  <div id="pantallaBienvenida">
+    <h1>Consola Matemática</h1>
+    <img src="imagenes/bienvenida.png" alt="Bienvenida">
+    <button onclick="iniciarProyecto()">Comenzar</button>
+  </div>
+
+  <!-- 📌 Proyecto principal -->
+  <div class="container">
+    <h1>🎮 Consola Matemática 🧮</h1>
+
+    <div class="tabs">
+      <button onclick="showTab('menu')">🏠 Menú</button>
+      <button onclick="showTab('progreso')">📈 Progreso</button>
+    </div>
+
+    <!-- Menú Principal -->
+    <div id="menu" class="tab active">
+      <p>Selecciona una opción del menú:</p>
+      <ul>
+        <li><button onclick="seleccionarOpcion(1)">1. Identificador de número</button></li>
+        <li><button onclick="seleccionarOpcion(2)">2. Operaciones de suma</button></li>
+        <li><button onclick="seleccionarOpcion(3)">3. Operaciones de resta</button></li>
+        <li><button onclick="seleccionarOpcion(4)">4. Operaciones de multiplicación</button></li>
+        <li><button onclick="seleccionarOpcion(5)">5. Operaciones de división</button></li>
+        <li><button onclick="seleccionarOpcion(6)">6. Salir</button></li>
+      </ul>
+    </div>
+
+    <!-- Zona de ejercicios -->
+    <div id="actividad" class="tab">
+      <p id="pregunta"></p>
+
+      <!-- 👇 Nuevo canvas en lugar de <img> -->
+      <canvas id="lienzoObjetos" width="500" height="400" style="border:1px solid #ccc; display:none;"></canvas>
+
+      <input type="number" id="respuesta">
+      <button onclick="verificarRespuesta()">Enviar</button>
+      <button onclick="iniciarCamara()">Responder con la mano ✋</button>
+      <video id="input_video" autoplay playsinline style="width: 300px; height: 200px; display: none;"></video>
+    </div>
+
+    <!-- Progreso -->
+    <div id="progreso" class="tab">
+      <canvas id="graficaProgreso" width="300" height="300"></canvas>
+    </div>
+  </div>
+
+  <script>
+    let correct = 0;
+    let incorrect = 0;
+    let currentIndex = 0;
+    let currentType = '';
+    let currentAnswers = [];
+    let videoElement = document.getElementById('input_video');
+    let camera;
+
+    // 🎨 Objetos disponibles SOLO para "Identificador de números"
+    const objetosDisponibles = [
+      { nombre: "carros", src: "imagenes/carro.png" },
+      { nombre: "niños", src: "imagenes/nino.png" },
+      { nombre: "paletas", src: "imagenes/paleta.png" },
+      { nombre: "papalotes", src: "imagenes/papalote.png" },
+      { nombre: "ardillas", src: "imagenes/ardilla.png" }
+    ];
+
+    // Fondo exclusivo para identificador de números
+    const fondoIdentificador = new Image();
+    fondoIdentificador.src = "imagenes/fondo2.png";
+
+    const canvas = document.getElementById("lienzoObjetos");
+    const ctx = canvas.getContext("2d");
+
+    // 🚀 Función para iniciar el proyecto
+    function iniciarProyecto() {
+      document.getElementById('pantallaBienvenida').style.display = 'none';
+      document.querySelector('.container').style.display = 'block';
+      showTab('menu');
+    }
+
+    function showTab(tab) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById(tab).classList.add('active');
+      if (tab === 'progreso') renderChart();
+    }
+
+    function seleccionarOpcion(option) {
+      if (option >= 1 && option <= 5) {
+        currentType = option;
+        generarPreguntas(option);
+        currentIndex = 0;
+        mostrarPregunta();
+        showTab('actividad');
+      } else if (option === 6) {
+        document.getElementById('menu').innerHTML = "<h2>Gracias por usar la Consola Matemática</h2>";
+      }
+    }
+
+    function generarPreguntas(tipo) {
+      currentAnswers = [];
+      for (let i = 0; i < 4; i++) {
+        let a = getRand(6);
+        let b = getRand(6);
+        let pregunta, respuesta;
+
+        if (tipo === 1) { // Identificador de números
+          respuesta = getRand(5) + 1; // de 1 a 5 objetos
+          let objeto = objetosDisponibles[getRand(objetosDisponibles.length)];
+          pregunta = objeto.nombre;
+          currentAnswers.push({ pregunta, respuesta, objeto });
+        } else if (tipo === 2) {
+          while (a + b > 5) { a = getRand(6); b = getRand(6); }
+          pregunta = `${a} + ${b}`; respuesta = a + b;
+          currentAnswers.push({ pregunta, respuesta });
+        } else if (tipo === 3) {
+          if (a < b) [a, b] = [b, a];
+          while (a - b > 5) { a = getRand(6); b = getRand(6); if (a < b) [a, b] = [b, a]; }
+          pregunta = `${a} - ${b}`; respuesta = a - b;
+          currentAnswers.push({ pregunta, respuesta });
+        } else if (tipo === 4) {
+          while (a * b > 5) { a = getRand(6); b = getRand(6); }
+          pregunta = `${a} × ${b}`; respuesta = a * b;
+          currentAnswers.push({ pregunta, respuesta });
+        } else if (tipo === 5) {
+          b = getRand(5) + 1;
+          respuesta = getRand(6);
+          a = b * respuesta;
+          if (a > 5) { i--; continue; }
+          pregunta = `${a} ÷ ${b}`;
+          currentAnswers.push({ pregunta, respuesta });
+        }
+      }
+    }
+
+    function getRand(max = 6) {
+      return Math.floor(Math.random() * max);
+    }
+
+    function mostrarPregunta() {
+      const actual = currentAnswers[currentIndex];
+      document.getElementById('respuesta').value = '';
+
+      if (currentType === 1) {
+        document.getElementById('lienzoObjetos').style.display = 'block';
+        dibujarObjetos(actual.objeto, actual.respuesta);
+        document.getElementById('pregunta').innerText = `¿Cuántos ${actual.pregunta} hay en la imagen?`;
+      } else {
+        document.getElementById('lienzoObjetos').style.display = 'none';
+        document.getElementById('pregunta').innerText = actual.pregunta;
+      }
+    }
+
+    function dibujarObjetos(objeto, cantidad) {
+      const imgObjeto = new Image();
+      imgObjeto.src = objeto.src;
+
+      imgObjeto.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Fondo exclusivo para identificador de números
+        if (currentType === 1) {
+          ctx.drawImage(fondoIdentificador, 0, 0, canvas.width, canvas.height);
+        }
+
+        for (let i = 0; i < cantidad; i++) {
+          let x = getRand(canvas.width - 80);
+          let y = getRand(canvas.height - 80);
+          ctx.drawImage(imgObjeto, x, y, 60, 60);
+        }
+      };
+    }
+
+    function verificarRespuesta() {
+      const input = parseInt(document.getElementById('respuesta').value);
+      const correcto = currentAnswers[currentIndex].respuesta;
+      if (input === correcto) {
+        alert("✅ Correcto");
+        correct++;
+      } else {
+        alert(`❌ Incorrecto. Respuesta correcta: ${correcto}`);
+        incorrect++;
+      }
+      currentIndex++;
+      if (currentIndex < 4) {
+        mostrarPregunta();
+      } else {
+        alert("Ejercicios finalizados. Volviendo al menú.");
+        showTab('menu');
+      }
+    }
+
+    /* 🎥 Cámara con Mediapipe se mantiene igual */
+    function iniciarCamara() {
+      document.getElementById('respuesta').style.display = 'none';
+      videoElement.style.display = 'block';
+
+      const hands = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+      });
+
+      hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.8,
+        minTrackingConfidence: 0.8
+      });
+
+      hands.onResults(onResults);
+
+      camera = new Camera(videoElement, {
+        onFrame: async () => {
+          await hands.send({ image: videoElement });
+        },
+        width: 300,
+        height: 200
+      });
+      camera.start();
+    }
+
+    function onResults(results) {
+      if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) return;
+
+      const landmarks = results.multiHandLandmarks[0];
+      const dedosArriba = contarDedos(landmarks);
+      if (dedosArriba >= 0 && dedosArriba <= 5) {
+        camera.stop();
+        videoElement.style.display = 'none';
+        verificarRespuestaIA(dedosArriba);
+      }
+    }
+
+    function contarDedos(landmarks) {
+      const dedos = [4, 8, 12, 16, 20];
+      let contador = 0;
+
+      if (landmarks[4].x < landmarks[3].x) contador++;
+      for (let i = 1; i < dedos.length; i++) {
+        if (landmarks[dedos[i]].y < landmarks[dedos[i] - 2].y) contador++;
+      }
+      return contador;
+    }
+
+    function verificarRespuestaIA(respuestaIA) {
+      const correcto = currentAnswers[currentIndex].respuesta;
+      if (respuestaIA === correcto) {
+        alert("✅ Correcto (detectado por cámara)");
+        correct++;
+      } else {
+        alert(`❌ Incorrecto. Mostraste: ${respuestaIA}. Respuesta correcta: ${correcto}`);
+        incorrect++;
+      }
+      currentIndex++;
+      if (currentIndex < 4) {
+        mostrarPregunta();
+      } else {
+        alert("Ejercicios finalizados. Volviendo al menú.");
+        showTab('menu');
+      }
+    }
+
+    function renderChart() {
+      const ctx = document.getElementById('graficaProgreso').getContext('2d');
+      new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: ['Correctos', 'Incorrectos'],
+          datasets: [{
+            data: [correct, incorrect],
+            backgroundColor: ['#4caf50', '#f44336']
+          }]
+        }
+      });
+    }
+  </script>
+</body>
+</html>
